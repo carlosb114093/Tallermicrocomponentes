@@ -1,0 +1,28 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      routes:
+        - id: vehiculos-route
+          uri: lb://vehiculos
+          predicates:
+            - Path=/api/vehiculos/**
+          filters:
+            - StripPrefix=1
+        - id: operaciones-route
+          uri: lb://operaciones
+          predicates:
+            - Path=/api/operaciones/**
+          filters:
+            - StripPrefix=1
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true

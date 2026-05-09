@@ -1,0 +1,649 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Alquiler Vehiculos - E2E",
+    "description": "Coleccion de pruebas para el sistema de alquiler de vehiculos basado en microservicios.\n\n## Estructura\n\n- **0. Verificacion infra**: comprobar que Eureka, Gateway y los servicios responden.\n- **1. Vehiculos - CRUD**: operaciones basicas sobre el microservicio de vehiculos a traves del Gateway.\n- **2. Vehiculos - Busquedas**: endpoints de filtrado y disponibilidad.\n- **3. Operaciones - Flujo de alquiler**: el flujo completo end-to-end (crear solicitud, verificar bloqueo, cancelar, verificar liberacion).\n- **4. Acceso directo (sin gateway)**: las mismas peticiones pero apuntando directamente a cada microservicio. Util para depurar.\n\n## Variables\n\n- `gateway`: http://localhost:8080 (entrada normal)\n- `eureka`: http://localhost:8761\n- `vehiculosDirect`: http://localhost:8081\n- `operacionesDirect`: http://localhost:8082\n\nAjustalas en Variables si cambias los puertos.\n\n## Como ejecutar el flujo E2E\n\nEjecuta las peticiones de la carpeta **3** en orden:\n1. Crear solicitud → guarda el id automaticamente en `solicitudId`.\n2. Ver vehiculo no disponible.\n3. Cancelar solicitud.\n4. Verificar liberacion.\n\nO usa el Collection Runner para correrlas todas seguidas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Verificacion infra",
+      "item": [
+        {
+          "name": "Eureka dashboard (HTML)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{eureka}}/",
+              "host": ["{{eureka}}"],
+              "path": [""]
+            },
+            "description": "Devuelve el HTML del dashboard de Eureka. Si responde 200, Eureka esta vivo."
+          },
+          "response": []
+        },
+        {
+          "name": "Eureka apps (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{eureka}}/eureka/apps",
+              "host": ["{{eureka}}"],
+              "path": ["eureka", "apps"]
+            },
+            "description": "Lista las aplicaciones registradas en Eureka en formato JSON. Deberias ver VEHICULOS, GATEWAY y OPERACIONES."
+          },
+          "response": []
+        },
+        {
+          "name": "Health Vehiculos",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{vehiculosDirect}}/actuator/health",
+              "host": ["{{vehiculosDirect}}"],
+              "path": ["actuator", "health"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Health Operaciones",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{operacionesDirect}}/actuator/health",
+              "host": ["{{operacionesDirect}}"],
+              "path": ["actuator", "health"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. Vehiculos - CRUD (via Gateway)",
+      "item": [
+        {
+          "name": "Listar todos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es un array\", () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.test(\"Tiene al menos 5 vehiculos de prueba\", () => pm.expect(pm.response.json().length).to.be.at.least(5));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Obtener uno (id=1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const v = pm.response.json();",
+                  "pm.test(\"Tiene id\", () => pm.expect(v.id).to.eql(1));",
+                  "pm.test(\"Tiene marca\", () => pm.expect(v.marca).to.be.a('string'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/1",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "1"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear vehiculo nuevo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const v = pm.response.json();",
+                  "pm.test(\"Devuelve id generado\", () => pm.expect(v.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('vehiculoNuevoId', v.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Volkswagen\",\n  \"modelo\": \"Golf\",\n  \"matricula\": \"NUEVO99\",\n  \"tipo\": \"TURISMO\",\n  \"precioDia\": 40.00,\n  \"disponible\": true\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar vehiculo creado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const v = pm.response.json();",
+                  "pm.test(\"Precio actualizado\", () => pm.expect(parseFloat(v.precioDia)).to.eql(45.00));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Volkswagen\",\n  \"modelo\": \"Golf GTI\",\n  \"matricula\": \"NUEVO99\",\n  \"tipo\": \"TURISMO\",\n  \"precioDia\": 45.00,\n  \"disponible\": true\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/{{vehiculoNuevoId}}",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "{{vehiculoNuevoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cambiar estado (PATCH disponible=false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"disponible=false\", () => pm.expect(pm.response.json().disponible).to.be.false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"disponible\": false }"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/{{vehiculoNuevoId}}/estado",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "{{vehiculoNuevoId}}", "estado"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar vehiculo creado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/{{vehiculoNuevoId}}",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "{{vehiculoNuevoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear con matricula duplicada (debe fallar 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 409 Conflict\", () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Seat\",\n  \"modelo\": \"Ibiza\",\n  \"matricula\": \"1234ABC\",\n  \"tipo\": \"TURISMO\",\n  \"precioDia\": 30.00,\n  \"disponible\": true\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Obtener inexistente (debe fallar 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/9999",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "9999"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Vehiculos - Busquedas",
+      "item": [
+        {
+          "name": "Solo disponibles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/disponibles",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "disponibles"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar por marca (Toyota)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/buscar?marca=Toyota",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "buscar"],
+              "query": [
+                { "key": "marca", "value": "Toyota" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar por tipo (SUV)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/buscar?tipo=SUV",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "buscar"],
+              "query": [
+                { "key": "tipo", "value": "SUV" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar por marca y tipo combinados",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/buscar?marca=Renault&tipo=TURISMO",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "buscar"],
+              "query": [
+                { "key": "marca", "value": "Renault" },
+                { "key": "tipo", "value": "TURISMO" }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Operaciones - Flujo de alquiler E2E",
+      "description": "Ejecuta estos pasos en orden. El id de la solicitud creada se guarda automaticamente en la variable {{solicitudId}} y se reutiliza en los siguientes pasos.",
+      "item": [
+        {
+          "name": "Paso 1 - Crear solicitud (Seat Ibiza, 5 dias)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"Estado ACTIVA\", () => pm.expect(s.estado).to.eql('ACTIVA'));",
+                  "pm.test(\"Precio total = 5 dias x 35 = 175\", () => pm.expect(parseFloat(s.precioTotal)).to.eql(175.00));",
+                  "pm.collectionVariables.set('solicitudId', s.id);",
+                  "console.log('Solicitud creada con id ' + s.id + ', precio total ' + s.precioTotal);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehiculoId\": 1,\n  \"clienteId\": 100,\n  \"fechaInicio\": \"2026-05-15\",\n  \"fechaFin\": \"2026-05-20\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/operaciones",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 2 - Ver vehiculo (debe estar disponible=false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"disponible = false (bloqueado por la solicitud)\", () => pm.expect(pm.response.json().disponible).to.be.false);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/1",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "1"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 3 - Intentar crear solicitud sobre el mismo vehiculo (debe fallar 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 409 Conflict\", () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehiculoId\": 1,\n  \"clienteId\": 200,\n  \"fechaInicio\": \"2026-06-01\",\n  \"fechaFin\": \"2026-06-05\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/operaciones",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 4 - Listar todas las solicitudes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/operaciones",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 5 - Cancelar la solicitud creada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Estado CANCELADA\", () => pm.expect(pm.response.json().estado).to.eql('CANCELADA'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{gateway}}/api/operaciones/{{solicitudId}}/cancelar",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones", "{{solicitudId}}", "cancelar"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 6 - Ver vehiculo (debe volver a estar disponible=true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"disponible = true (liberado tras cancelar)\", () => pm.expect(pm.response.json().disponible).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gateway}}/api/vehiculos/1",
+              "host": ["{{gateway}}"],
+              "path": ["api", "vehiculos", "1"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 7 - Crear solicitud con vehiculo inexistente (debe fallar 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehiculoId\": 9999,\n  \"clienteId\": 100,\n  \"fechaInicio\": \"2026-05-15\",\n  \"fechaFin\": \"2026-05-20\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/operaciones",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paso 8 - Crear solicitud con fechas invertidas (debe fallar 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehiculoId\": 2,\n  \"clienteId\": 100,\n  \"fechaInicio\": \"2026-05-20\",\n  \"fechaFin\": \"2026-05-15\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway}}/api/operaciones",
+              "host": ["{{gateway}}"],
+              "path": ["api", "operaciones"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Acceso directo (sin gateway)",
+      "description": "Las mismas peticiones pero apuntando directamente a cada microservicio en su puerto. Util para debuggear si una peticion via gateway falla pero la directa funciona.",
+      "item": [
+        {
+          "name": "Vehiculos directo - listar",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{vehiculosDirect}}/vehiculos",
+              "host": ["{{vehiculosDirect}}"],
+              "path": ["vehiculos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Vehiculos directo - obtener uno",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{vehiculosDirect}}/vehiculos/1",
+              "host": ["{{vehiculosDirect}}"],
+              "path": ["vehiculos", "1"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operaciones directo - listar",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{operacionesDirect}}/operaciones",
+              "host": ["{{operacionesDirect}}"],
+              "path": ["operaciones"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "eureka",
+      "value": "http://localhost:8761",
+      "type": "string"
+    },
+    {
+      "key": "vehiculosDirect",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "operacionesDirect",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "solicitudId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vehiculoNuevoId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

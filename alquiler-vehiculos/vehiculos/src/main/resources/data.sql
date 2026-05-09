@@ -1,0 +1,2 @@
+-- vacio: los datos de prueba se cargan manualmente desde phpMyAdmin
+-- ver archivo seed.sql en la raiz del proyecto

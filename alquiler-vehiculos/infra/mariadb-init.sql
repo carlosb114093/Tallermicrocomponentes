@@ -1,0 +1,2 @@
+-- ya no se usa: las BDs se crean automaticamente con createDatabaseIfNotExist=true
+-- en la URL JDBC de cada microservicio
